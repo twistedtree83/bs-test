@@ -1,0 +1,70 @@
+:root {
+  --ink: #1d2733;
+  --ink-soft: #34465a;
+  --paper: #f6efde;
+  --paper-edge: #d8cfb6;
+  --wash-blue: rgba(60, 110, 160, 0.55);
+  --wash-red: rgba(170, 40, 30, 0.62);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: radial-gradient(ellipse at top, #5c4a30 0%, #2a2114 70%, #15100a 100%);
+  font-family: "Cardo", "Iowan Old Style", Georgia, serif;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.spread {
+  max-width: 1280px;
+  max-height: 90vh;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.55));
+}
+
+.spread .page {
+  stroke: var(--paper-edge);
+  stroke-width: 1.2;
+}
+
+.spread .binding {
+  pointer-events: none;
+}
+
+.spread .grid line {
+  stroke: var(--ink);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0.78;
+}
+
+.spread .page-label {
+  font-family: "Cardo", "Iowan Old Style", Georgia, serif;
+  font-size: 20px;
+  font-style: italic;
+  fill: var(--ink-soft);
+  letter-spacing: 0.04em;
+}
+
+.spread .phase-label {
+  font-family: "Courier New", monospace;
+  font-size: 13px;
+  fill: var(--ink-soft);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}

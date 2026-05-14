@@ -1,155 +1,175 @@
-# bs-test6 — Battleship with Visual Flair
+# bs-test6 — Illustrated single-player Battleship
 
-A browser-based, single-player Battleship game against an AI opponent, built to use motion and audio polish as the headline feature.
+A browser-based, single-player Battleship game against an AI opponent, rendered as an open hand-drawn sketchbook. The headline feature is the hand-drawn-sketchbook aesthetic: ink linework, watercolor washes, illustrated ships drawn in place.
 
 ## Glossary
 
 | Term | Meaning |
 | --- | --- |
-| **Fleet** | The set of ships a side begins the game with: one Carrier (5), one Battleship (4), one Cruiser (3), one Submarine (3), one Destroyer (2). |
-| **Board** | A 10×10 grid (columns A–J, rows 1–10) belonging to one side. Each cell is either Water, an unhit Ship segment, a Miss marker, or a Hit marker. |
-| **Own Board** | The player's board, visible to the player with all ship positions revealed. |
-| **Enemy Waters** | The AI's board as seen by the player — only Hits, Misses, and silhouettes of sunk ships are visible. |
-| **Placement** | The pre-game phase in which the player drags ships onto Own Board. Ships may touch but may not overlap and must stay axis-aligned (no diagonals). |
-| **Shot** | A targeting action on one cell of the opponent's board, resolving to Miss, Hit, or Hit-and-Sink. |
-| **Sink** | A ship's final unhit segment becoming a Hit; triggers a "You sunk my X!" announcement and reveals the ship's silhouette on Enemy Waters. |
-| **Phase** | The current state of the game loop: `start`, `placement`, `player-turn`, `animating-player-shot`, `ai-turn`, `animating-ai-shot`, `game-over`. |
-| **Difficulty** | A pre-game selection — Easy, Medium, or Hard — choosing which AI strategy plays. Locked once placement begins. |
-| **AI strategy** | One of three opponent algorithms: Random (uniform random over unfired cells); Hunt-Target (random hunt on a parity checkerboard until a hit, then probes neighbours until the ship is sunk); Probability-Density (maintains a heat-map of where remaining ships could still fit and fires at the hottest cell). |
+| **Spread** | The whole game viewport: an open-sketchbook two-page layout with a binding shadow down the centre. Everything in the game lives on the Spread. |
+| **Fleet page** | The left page of the Spread. Shows the player's 10×10 grid with the player's illustrated ships drawn in place. Incoming AI shots are marked on this page. |
+| **Waters page** | The right page of the Spread. Blank ocean — the player marks their guesses against the (hidden) AI fleet on this page. |
+| **Ship class** | One of five classic Hasbro ship types. Carrier (5), Battleship (4), Cruiser (3), Submarine (3), Destroyer (2). |
+| **Fleet** | The set of five ships of distinct ship classes a side begins the game with. |
+| **Casualty card** | A small illustrated card for a ship class that slides into a stack along the Spread's gutter when that ship is sunk. The card is the illustration of that ship class with a watercolor wash drawn across it, and it stays visible for the rest of the game. |
+| **Hit** | A shot that lands on a cell occupied by a ship segment. Drawn as a red ink splotch. |
+| **Miss** | A shot that lands on a water cell. Drawn as a small blue watercolor circle. |
+| **Sunk** | A ship whose every occupied cell has been hit. On sink, a Casualty card slides in and the ship's silhouette is revealed on the shooter's view. |
+| **Phase** | The current state of the game loop: `setup`, `playerTurn`, `aiTurn`, `gameOver`. |
 
 ## Rules
 
-Classic Milton-Bradley Battleship.
+Classic Hasbro Battleship.
 
-- Two boards, 10×10 each.
-- Each side places the standard fleet (5/4/3/3/2) — axis-aligned, no overlap, touching allowed.
-- Player always shoots first.
-- Turns alternate; one shot per turn. The shooter learns whether they Hit or Missed; on a Sink, the ship's type is announced and its silhouette is revealed on the shooter's view of the opponent's board.
-- First side to sink the opponent's full fleet wins.
+- Two 10×10 grids, one per side.
+- Each side places the standard fleet of five ship classes (5/4/3/3/2), horizontal or vertical, in-bounds, no overlaps. Diagonal placement is rejected.
+- The player goes first.
+- Strict alternation, one shot per turn. **No extra shot on a hit.**
+- The shooter learns whether they Hit or Missed. On a Sink, the ship's class is announced and a Casualty card for that class slides into view; on the shooter's view of the opponent's board, the sunk ship's silhouette is revealed.
+- First side to sink the opposing fleet wins.
 
 ## Product behaviour
 
-### Start screen
+### Setup phase
 
-- Title, "Play" button, difficulty selector (default **Easy**), "How to play" button, mute toggle.
-- If an unfinished game exists in `localStorage`, a "Resume" button appears alongside "New Game".
+- The Spread is visible from frame one. The Fleet page shows the 10×10 grid empty (and looking like a hand-drawn sketchbook page, not a CSS table).
+- Five ship-class illustrations begin in a tray adjacent to the Fleet page.
+- The player drags ships from the tray onto the Fleet page.
+- **Right-click** (desktop) or **long-press** (touch) rotates the ship under the cursor between horizontal and vertical.
+- A **Shuffle** affordance randomises a legal fleet for the player.
+- A **Ready** affordance commits the fleet and transitions to `playerTurn`. It is only enabled when all five ships are legally placed.
+- The AI's fleet is generated at the moment the player commits Ready.
 
-### Placement
+### Play phase
 
-- Drag-and-drop ships from a tray onto Own Board (`@dnd-kit/core`).
-- Press `R` (or click a rotate button) while dragging to flip orientation.
-- A "Randomize" button auto-places remaining ships.
-- "Ready" enables once all five ships are placed.
-- AI places its fleet uniform-randomly with no overlap (touching allowed).
+- The player fires by clicking any cell on the Waters page that hasn't already been targeted. Already-targeted cells are visually inert.
+- A miss draws a small blue watercolor circle into the Waters page cell.
+- A hit draws a red ink splotch and darkens the cell.
+- After resolution, the turn passes to the AI. The AI's shot resolves after a short deliberate pause (~300–600 ms), drawing the same ink/watercolor mark onto the corresponding Fleet page cell.
+- On Sink (either side):
+  - A Casualty card for that ship class slides into the gutter stack.
+  - If it was the player's ship, a watercolor wash bleeds across that ship's illustration on the Fleet page.
+  - The ship class is announced.
 
-### Play
+### End phase
 
-- Mute toggle and gear icon always visible top-right. Gear menu: Restart game / Main menu / Close — destructive options confirm first.
-- Difficulty is locked during play.
-- A whose-turn banner reads "Your turn" or "Enemy targeting…".
-- Player fires by clicking a cell on Enemy Waters or by moving a crosshair with arrow keys + Enter.
-- On AI turn, an ~800 ms "Enemy targeting…" pause precedes the shot.
-- Hit ⇒ "Hit!"; not the ship type. Sink ⇒ ship type announced + silhouette revealed.
-- Fleet-status panels on both sides show which ships remain afloat.
-- Animations are not skippable. Reduced-motion mode replaces them with static flashes/fades.
+- Triggered when one side has lost all five ships.
+- All surviving enemy ships on the Waters page are revealed in their final positions.
+- A **Victory** or **Defeat** stamp is drawn across the Spread.
+- A **Start new game** affordance resets the game and returns to setup.
 
-### End of game
+### Persistence and scope
 
-- 3-second victory or defeat sequence (survivors zoom-in / flagship slow-mo).
-- Both boards fully revealed; AI's surviving ships intact, sunk ships half-submerged.
-- Shots, hits, and accuracy shown.
-- Buttons: **Play again** (re-place fleet, re-randomise AI) and **Main menu**.
-
-### Onboarding
-
-- Static "How to play" modal reachable from the start screen at any time.
-- Inline ghost-text hints during the first game only — "Press R to rotate", "Drag a ship here", "Click an enemy cell to fire". Suppressed afterwards via a `bs.seenIntro` flag.
-
-## Visual flair
-
-Stylized 2D, slight isometric tilt. Six effects:
-
-1. **Continuously animated water** under both boards — gradient swell + subtle SVG ripple.
-2. **Miss splash** — water-column burst + expanding ripple at the cell (~400 ms).
-3. **Hit explosion** — fireball + smoke + screen-shake (~600 ms).
-4. **Sink animation** — ship tilts, slides under, bubble trail (~1200 ms).
-5. **Turn-reveal pause** — incoming-shot arc trail (~500 ms).
-6. **Victory/defeat sequence** (~3 s).
-
-Rendered with DOM + SVG + Framer Motion. No Canvas or WebGL.
-
-## Audio
-
-- SFX: ship-drop, splash, explosion, sink, victory sting, defeat sting.
-- Ambient ocean loop under the game.
-- Muted by default; unmutes on first user gesture (browser autoplay compliance).
-- Howler.js for playback and seamless loop handling.
-
-## Persistence
-
-Single `localStorage` key `bs.state`:
-
-```ts
-{
-  settings: { muted: boolean, difficulty: 'easy' | 'medium' | 'hard', seenIntro: boolean },
-  game?: SerializedGameState  // absent if no in-progress game
-}
-```
-
-`SerializedGameState` round-trips through `core/serialize.ts`.
+- **No persistence.** The game lives entirely in memory. Refresh = new game.
+- No accounts, no leaderboards, no statistics.
+- One game per session.
+- No sound effects, no audio.
 
 ## Device support and accessibility
 
-- Desktop only — ≥1024 px viewport. Smaller screens see a "use a larger screen" notice with a "play anyway" escape hatch.
-- `prefers-reduced-motion`: animations replaced with static flashes/fades; no screen-shake.
-- Full keyboard play — tab through ship tray, arrows to position, `R` to rotate, Enter to place; arrow crosshair + Enter to fire.
-- Hit and miss states distinguishable without colour (shape too — splash dot vs cross).
-- Not screen-reader-grade.
+- Desktop primary, ≥1024 px viewport. Smaller viewports see a "use a larger screen" notice with a play-anyway escape hatch.
+- Keyboard fallback: arrow keys to move a crosshair, Enter/Space to fire; during placement, tab through the ship tray, arrows to position, `R` (or right-click on the focused ship) to rotate, Enter to place.
+- Hit and miss are distinguishable without colour (splotch vs circle, plus cell darkening on hit).
+- Not screen-reader-grade. A11y is a v2 concern beyond reasonable defaults.
 
 ## Engineering
 
 ### Stack
 
-- Vite + React 18 + TypeScript (strict).
-- Tailwind CSS with a custom naval palette.
-- Framer Motion for animation.
-- Zustand for the React-facing store.
-- `@dnd-kit/core` for placement drag-and-drop.
-- Howler.js for audio.
-- Vitest + @testing-library/react for tests.
-- Biome for lint and format.
+- **Vite** for dev server and bundler.
+- **TypeScript** strict (`strict: true`, `noUncheckedIndexedAccess: true`).
+- **DOM + SVG only.** No React / Vue / Svelte / Solid. The hand-drawn aesthetic is built from inline SVG (paths, filters, layered washes) and CSS. A UI framework would obscure the SVG primitives we want direct control over.
+- **No state management library.** A hand-written reducer + observer pattern lives inside the `gameState` module.
+- **Vitest** for unit tests of the four deep modules.
+- **Biome** for lint and format.
+- **pnpm** for package management.
 
-### Architecture
+### Architecture — deep vs shallow
 
-- **`src/core/`** — pure TypeScript, zero React imports. Owns:
-  - Board and ship models.
-  - Placement validation (no overlap, axis-aligned, in bounds).
-  - `applyShot(board, coord) → { result, newBoard }`.
-  - Three AI strategies (`random`, `huntTarget`, `probabilityDensity`).
-  - Win-condition check.
-  - Serialize/deserialize for localStorage.
-- **`src/store/`** — Zustand store wrapping core; holds the phase enum and exposes actions.
-- **`src/ui/`** — React components, animations, sound triggers.
+The codebase is split into four **deep** modules (pure TypeScript, no DOM, testable in isolation) and three **shallow** modules (DOM/SVG-bound, render-and-event glue). UI imports from the deep layer; the deep layer never imports from the shallow layer.
+
+**Deep modules** (`src/core/`):
+
+- **`gameState`** — single source of truth. Holds the phase (`setup` / `playerTurn` / `aiTurn` / `gameOver`), both fleets (positions + per-cell damage), and shot histories. Exposes a reducer that consumes events (`PlaceShip`, `RemoveShip`, `Shuffle`, `ConfirmFleet`, `FireShot`, `Acknowledge`) and produces the next state, plus selectors (`shipAt`, `isCellHit`, `sunkShips`, `winner`). Rarely changes once the rules are encoded.
+- **`fleetValidator`** — given a proposed fleet layout, returns whether it's valid and which rule was violated. Encapsulates the geometric rules (in-bounds, no overlap, no diagonal, correct ship class sizes). Pure.
+- **`fleetGenerator`** — produces a valid random fleet for a side, using an injectable RNG. Used by Shuffle and by AI setup.
+- **`aiOpponent`** — given the AI's view of the player's board (its own shots fired, hits, sinks), returns the next cell to target. Hunt-and-target heuristic: random untouched cell while in hunt mode; on a hit, switch to target mode and probe adjacent cells until the ship sinks, then return to hunt. Pure + injectable RNG.
+
+**Shallow modules** (`src/ui/`):
+
+- **`spreadView`** — renders the SVG Spread (binding shadow, Fleet page, Waters page, ship tray during setup, Casualty card stack). Subscribes to `gameState` and re-renders on change.
+- **`input`** — translates pointer events (drag, click, right-click, long-press) and keyboard events into `gameState` events. Knows about screen coordinates and grid coordinates; `gameState` only knows grid coordinates.
+- **`effects`** — drives visual flair: ink splatter on hit, watercolor bleed on miss, cell darkening, Casualty card entry, watercolor wash on a sunk player ship, Victory/Defeat stamp. Subscribes to state transitions.
+
+### Coordinate system
+
+- Grid is 10×10 on both pages, indexed `(row, col)` with `0 <= row, col < 10`.
+- Ships are stored as `{ class, startRow, startCol, orientation: 'horizontal' | 'vertical' }`. Occupied cells are derived from start + class size + orientation.
 
 ### Phases
 
 ```
-start
-  └── placement
-        └── player-turn
-              └── animating-player-shot
-                    └── (ai-turn | game-over)
-                          └── animating-ai-shot
-                                └── (player-turn | game-over)
-game-over
-  └── (placement | start)
+setup
+  └── playerTurn  (after Ready)
+        └── aiTurn  (after player shot resolves)
+              └── playerTurn  (after AI shot resolves)
+                    └── ...
+                          └── gameOver
+gameOver
+  └── setup  (Start new game)
+```
+
+### Folder structure
+
+```
+src/
+  core/        # pure TS, zero DOM imports
+    types.ts
+    gameState.ts
+    fleetValidator.ts
+    fleetGenerator.ts
+    aiOpponent.ts
+  ui/          # DOM + SVG, imports from core/
+    spreadView.ts
+    input.ts
+    effects.ts
+  main.ts      # entry point
+tests/
+  core/        # unit tests for the four deep modules
+index.html
+package.json
+tsconfig.json
+vite.config.ts
+biome.json
 ```
 
 ### Verify gate
 
-`pnpm verify` runs: `tsc --noEmit && vitest run && biome check`.
+`pnpm verify` runs: `biome check && tsc --noEmit && vitest run`.
 
-Tests:
-- Unit (core): placement validation; applyShot for all result types; each AI strategy's behaviour on canned boards; win check; serialize round-trip.
-- Integration (~5 flows): drag-and-drop a ship with rotation; fire a hit; fire a miss; sink a ship sees the silhouette; game-over screen appears.
-- No Playwright.
+Tests live in `tests/core/` and cover the four deep modules. UI is reviewed manually; Playwright is out of scope for v1.
+
+### What MUST be tested
+
+- Every public function exported from `src/core/`.
+- Every rejection rule in `fleetValidator` (out-of-bounds, overlap, diagonal, missing class, wrong size).
+- Every state transition in `gameState`.
+- The AI heuristic invariants (no repeat cells, hunt → target switch on hit, sunk → return to hunt).
+- `fleetGenerator` output is always valid and deterministic under a seeded RNG.
+
+### What is exempt
+
+- Visual-only UI (animations, watercolor washes, ink linework) — manual review.
+- Glue code (one-line re-exports).
+- Type-only changes (the type IS the test).
+
+## Out of scope (v1)
+
+- Multiplayer, accounts, networked play.
+- Difficulty selector or multiple AI tiers — hunt-and-target only.
+- Mobile-first responsive design — desktop primary, touch supported for placement.
+- Persistence across sessions, leaderboards, statistics.
+- Sound, music.
+- Localisation. English only.
+- Accessibility audit beyond reasonable defaults.
+- Variant rules (Salvo, larger grid, extra classes).

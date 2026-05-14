@@ -1,0 +1,90 @@
+---
+2026-05-14T14:42:00Z #2: Build single-player Battleship game with sketchbook aesthetic
+Slot: agent-3 (CLAIMED_ISSUE_NUMBER=2)
+What was built:
+  - Initial scaffold + tracer-bullet vertical slice for the sketchbook Battleship.
+  - Project boots end-to-end: `pnpm install` ⇒ `pnpm verify` (biome + tsc + vitest) clean
+    and `pnpm build` produces a working dist/ with the empty Spread rendered as inline SVG.
+  - Two of the four deep modules in `src/core/` are alive and tested:
+    `types` + `fleetValidator` (validates fleets against the Hasbro rules) and
+    `gameState` (initial state + PlaceShip / RemoveShip / ConfirmFleet transitions).
+  - Shallow `src/ui/spreadView` renders the two-page open-sketchbook SVG with a binding
+    shadow, two 10x10 ink-rough grids, paper/binding gradients, and a phase label.
+
+Files changed:
+  - CONTEXT.md (rewrote to match Issue #2's sketchbook PRD direction)
+  - package.json, tsconfig.json, vite.config.ts, biome.json, .npmrc, .gitignore, index.html (new)
+  - src/main.ts, src/main.css (new — DOM entry + sketchbook theme tokens)
+  - src/core/types.ts, src/core/fleetValidator.ts, src/core/gameState.ts (new — deep core)
+  - src/ui/spreadView.ts (new — shallow SVG renderer)
+  - tests/core/fleetValidator.test.ts, tests/core/gameState.test.ts (new)
+  - scripts/progress.txt (new — this file)
+
+Tests added/updated:
+  - tests/core/fleetValidator.test.ts — pins down 11 contracts:
+    valid fleet accepted; wrong-ship-count rejected (under/over); duplicate-class rejected;
+    out-of-bounds rejected horizontally / vertically / from negative start cell;
+    overlap rejected; touching-but-not-overlapping accepted; SHIP_CLASS_SIZES = 5/4/3/3/2.
+    Red→green observation: ran vitest before `src/core/types.ts` + `fleetValidator.ts` existed
+    → "Failed to load url ../../src/core/types.ts" (RED). Wrote impl → 11/11 GREEN.
+  - tests/core/gameState.test.ts — pins down 9 contracts on the reducer:
+    initial state in setup phase with empty player fleet and no winner;
+    PlaceShip adds during setup; PlaceShip of same class replaces (no duplicates);
+    PlaceShip is ignored outside setup; RemoveShip removes by class; RemoveShip no-op when
+    class absent; ConfirmFleet → playerTurn iff both fleets validate; stays in setup
+    when player fleet invalid; stays in setup when AI fleet invalid.
+    Red→green observation: ran vitest before `gameState.ts` existed → "Failed to load url"
+    (RED). Wrote impl → 9/9 GREEN.
+
+Test exemptions:
+  - src/ui/spreadView.ts: visual-only SVG renderer (shallow module). Will be covered
+    by Playwright in a future iteration once the visual vocabulary stabilises (per PRD).
+  - src/main.ts: 5 lines of glue (mount + render initial state). Exempt as glue.
+  - src/main.css: theme tokens only.
+
+Quality gate: pass (biome ok, tsc ok, vitest 20/20). Also `pnpm build` succeeds.
+
+Learnings:
+  - pnpm 11.0.9 errors install with ERR_PNPM_IGNORED_BUILDS on biome+esbuild and runs
+    that install check on *every* `pnpm exec` / `pnpm run` invocation. Fix: declare
+    `pnpm.onlyBuiltDependencies` in package.json AND set `verify-deps-before-run=false`
+    in `.npmrc` so subsequent commands don't re-run the failing install probe.
+  - `noUncheckedIndexedAccess: true` plus biome's `noNonNullAssertion` together force a
+    `for...of` style instead of `for (let i = 0; …) { const x = arr[i]!; }` when iterating
+    arrays — the latter trips the lint rule. Used a manual `index++` counter inside the
+    loop where the index is needed.
+  - Biome 1.9.4's `check` does NOT auto-fix on its own — need `--write` (or chain via
+    the `format` script) before the verify step. The `verify` script intentionally uses
+    bare `biome check` so CI/agent runs fail loudly rather than silently rewriting files.
+  - Vite 6 needs `target: "es2022"` to match the tsconfig target; otherwise the bundler
+    silently downlevels.
+
+Failure mode of the dumb version:
+  - validateFleet is O(N^2) over ship cells via the cellOwner map — fine for 5 ships of
+    total 17 cells, but if v2 adds salvo mode / larger grids the cellKey string-allocation
+    pattern would become hot. Swap to an Int16Array bitmap indexed by `row*GRID_SIZE+col`
+    when that day comes.
+  - gameState.reduce returns the same `state` reference for ignored events. That's faster
+    than returning `{...state}` but observers comparing object identity will see no change
+    — which is the intended behaviour. Documented here for future readers.
+  - spreadView.render currently only updates the phase label. The grid does NOT redraw
+    on state changes yet — there is no input wiring, no event delegation, and no fleet
+    rendering. That is the next slice.
+
+Open contradiction surfaced this iteration (FYI for Kane):
+  - Issue #1 (label `ready-for-agent`) is also a Battleship PRD but specifies a different
+    stack (Vite + React + Tailwind, localStorage autosave, optional audio). Issue #2
+    (claimed for this iteration) specifies DOM/SVG-only with no React, no persistence,
+    no audio. The CONTEXT.md found at iteration start matched neither. I rewrote
+    CONTEXT.md to match the more recent and more explicitly-claimed Issue #2 direction.
+    If Issue #1 is in fact the canonical PRD, the CONTEXT.md rewrite + this slice's
+    stack choice need to be revisited. Suggest closing one of the two issues before the
+    next iteration so the bible has a single source of truth.
+
+Next slices (not part of this iteration):
+  - fleetGenerator + aiOpponent deep modules with seeded RNG.
+  - input module: pointer events → reducer events (drag from tray, right-click rotate).
+  - effects module: ink splatter on hit, watercolor bleed on miss, Casualty card slide.
+  - FireShot event + ShotResult + Hit/Miss/Sunk handling in the reducer.
+  - Per-class ship illustrations on the Fleet page.
+---
