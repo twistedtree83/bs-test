@@ -1,0 +1,18 @@
+Ralph progress log — bs-test6 (Battleship with sketchbook aesthetic).
+Append-only. Newest entry at the bottom.
+
+---
+[2026-05-14T00:00:00Z] #1: PRD: Single-player illustrated Battleship game with sketchbook aesthetic
+Slot: agent-1
+What was built: Materialised the PRD body from GitHub issue #1 into PRD.md at the repo root so future iterations can read it as a bible. PRD.md now exists as the single source of truth for problem, solution, user stories (33), implementation decisions (stack: Vite + React + TS + Tailwind + SVG + Vitest + pnpm), seven-module map, locked data model, hunt-and-target AI decision, testing posture, and out-of-scope list.
+Files changed: PRD.md (new), scripts/progress.txt (new).
+Tests added/updated: none — see exemption below.
+Test exemptions: PRD.md is a documentation artefact with no executable code; equivalent to the "bibles" carve-out. No invariants to encode as tests yet — those arrive with the first code-bearing slice (engine module).
+Quality gate: not runnable — no package.json yet (per CONTEXT.md §Engineering and PRD §Stack, that arrives in the scaffold issue). Manual check: PRD.md renders as well-formed markdown, no broken headings, the embedded `Cell`/`Ship`/`GameState` type sketch is preserved verbatim from the issue body.
+Learnings:
+  - CONTEXT.md (existing) and PRD.md (new) are not fully aligned. CONTEXT mentions Zustand/Framer Motion/@dnd-kit/Howler/difficulty selector; PRD says Vite+React+SVG, no difficulty selector, audio optional/droppable, hunt-and-target only. Per the workflow PRD changes are product decisions — left CONTEXT.md alone for Kane to reconcile rather than editing it unilaterally. Future iterations should treat PRD.md as canonical for product scope and CONTEXT.md as the older orientation/glossary doc; flag the divergence if it bites.
+  - The PRD locks the engine surface: `createGame`, `fireShot(state, side, cell) → { state, result }`, `winnerOf`. Future tests should assert that contract, not internal state.
+  - `src/lib/` is the only layer with game logic; `src/lib/` never imports from `src/components/`. This orthogonality rule is now in the bible.
+  - The seeded-RNG decision (auto-place, AI) is load-bearing for determinism — anywhere randomness appears in `src/lib/`, accept an RNG explicitly. `Math.random()` is banned inside `src/lib/`.
+Failure mode of the dumb version: a PRD-as-a-file isn't executable, so nothing prevents the next iteration drifting from it. The cure is the scaffold issue landing Vitest + Biome so the *next* iteration can pin invariants in tests (e.g. an engine-surface contract test, a `Math.random()`-banned grep test).
+---
