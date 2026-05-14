@@ -1,0 +1,25 @@
+---
+2026-05-14T14:42Z #1: PRD: Single-player illustrated Battleship game with sketchbook aesthetic
+Slot: agent-2
+What was built: First end-to-end slice for the project. Vite + React 18 + TS strict + Tailwind v3 + Biome + Vitest scaffold is in. `src/core/board.ts` exposes the canonical `BOARD_SIZE` constant, the `Coord` type, a `Water`-cell `Board` type, `createBoard()` and `isInBounds()`. `src/ui/Spread.tsx` calls `createBoard()` for both pages and renders the open-sketchbook layout (Fleet page + binding shadow + Waters page) with the cream-paper + naval-watercolour palette stub. `pnpm dev` boots; `pnpm build` produces a working bundle; `pnpm verify` chains biome + tsc + vitest and is green.
+Files changed (all new):
+  - package.json, pnpm-lock.yaml
+  - tsconfig.json, vite.config.ts, test-setup.ts
+  - tailwind.config.js, postcss.config.js, biome.json, .gitignore
+  - index.html
+  - src/main.tsx, src/App.tsx, src/index.css
+  - src/core/board.ts, src/core/board.test.ts
+  - src/ui/Spread.tsx, src/ui/Page.tsx, src/ui/Spread.test.tsx
+Tests added/updated (each TDD'd red→green):
+  - src/core/board.test.ts — `createBoard` returns 10x10 of water cells with independent row arrays; `isInBounds` accepts every on-board cell, rejects negatives and overflow. Red on the missing import, green after `board.ts` impl landed.
+  - src/ui/Spread.test.tsx — `<Spread />` exposes a Fleet-page region and a Waters-page region; together they render 200 cells (2 boards × 100 cells). Red on the missing component, green after `Spread.tsx` + `Page.tsx` impl landed.
+Test exemptions: the static palette + binding-shadow styling and the `index.html`/`main.tsx` bootstrap are visual-only and exempted per RALPH_PROMPT's "visual UI is exempt; covered by Playwright later" rule.
+Quality gate: pass — `pnpm verify` runs biome (clean), tsc --noEmit (clean), and vitest (7 passed). `pnpm build` also succeeds (~145 kB JS, ~9 kB CSS gzipped). Dev server serves HTTP 200 on `/` and transforms `src/main.tsx` and `src/ui/Spread.tsx` cleanly.
+Learnings:
+  - The shell exports `NODE_ENV=production` globally. Vitest does not override it, so Vite resolved the production build of React — which strips `act()` and crashed `@testing-library/react`'s `render`. Fix: prefix the `test` and `verify` scripts in package.json with `NODE_ENV=test`. Long-term, document this in the project bible if it bites again.
+  - Biome 1.9 flags `noArrayIndexKey` on the fixed 10x10 grid keys (`${row}-${col}`). The rule's premise (list reorders cause stale state) doesn't apply to a fixed-size game board, so the rule is `off` in biome.json. Revisit if cells ever start moving (they won't — placement moves *ships*, not cells).
+  - Biome's organizeImports moves `/// <reference types="vitest" />` triple-slash comments below imports, which silently breaks the reference. Switched `vite.config.ts` to import `defineConfig` from `vitest/config` instead so no reference comment is needed.
+  - pnpm's interactive `approve-builds` does not work in a non-interactive shell. Use `pnpm.onlyBuiltDependencies` in `package.json` instead so `@biomejs/biome` and `esbuild` can run their post-install scripts unattended.
+  - The repo has no `PRD.md`, no `docs/architecture/*.md`, and no `docs/initial-issue-ladder.md`. `CONTEXT.md` is the only bible on disk; the bundled `scripts/RALPH_PROMPT.md` is templated for codeboard and contradicts CONTEXT.md on stack (Next.js vs Vite+React). Treated CONTEXT.md as authoritative — it defines the Vite + React 18 + TS strict + Tailwind + Framer Motion + Zustand + @dnd-kit + Howler + Vitest + Biome stack that this iteration uses.
+Failure mode of the dumb version: both pages render an *empty* grid via flat `<div>` cells — no SVG, no watercolour washes, no illustrated ships, no clickability, no game state. The next iteration must add (in order) ship-class fleet types, placement validation, and at least one user-visible interaction (e.g. drag-to-place or auto-place + render). Without those, the slice plateaus at "looks like a sketchbook" without "plays like a game".
+---
